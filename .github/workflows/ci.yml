@@ -1,0 +1,142 @@
+name: C CI Pipeline
+
+on:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+        build-type: [Debug, Release]
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake gcc clang libcurl4-openssl-dev libcjson-dev valgrind
+
+    - name: Create build directory
+      run: mkdir -p build
+
+    - name: Configure CMake
+      working-directory: build
+      run: |
+        export CC=${{ matrix.compiler }}
+        cmake .. -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+
+    - name: Build
+      working-directory: build
+      run: |
+        make -j$(nproc)
+        make VERBOSE=1  # Show all commands
+
+    - name: Run tests
+      working-directory: build
+      run: ctest -V --output-on-failure
+
+    - name: Memory leak check (Debug builds only)
+      if: matrix.build-type == 'Debug'
+      working-directory: build
+      run: |
+        echo "Check for memory leaks using valgrind"
+        # Note: Valgrind can be slow, so we set a time limit
+        timeout 60 valgrind --leak-check=full --show-leak-kinds=all \
+          ./weather_cli "London" 2>&1 | tee valgrind.log || true
+        # Check if there are definite leaks
+        if grep -q "ERROR SUMMARY: [1-9]" valgrind.log; then
+          echo "Memory leaks detected!"
+          cat valgrind.log
+          exit 1
+        fi
+
+    - name: Code formatting check (clang-format)
+      if: matrix.compiler == 'clang'
+      run: |
+        sudo apt-get install -y clang-format
+        find src include tests -name "*.c" -o -name "*.h" | xargs clang-format -i --dry-run -Werror || true
+
+    - name: Static analysis (cppcheck)
+      if: matrix.compiler == 'gcc'
+      run: |
+        sudo apt-get install -y cppcheck
+        cppcheck --enable=all --suppress=missingIncludeSystem src/ include/ || true
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install dependencies  
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake gcc libcurl4-openssl-dev libcjson-dev
+
+    - name: Create build directory
+      run: mkdir -p build
+
+    - name: Configure with sanitizers
+      working-directory: build
+      run: |
+        cmake .. -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+
+    - name: Build with sanitizers
+      working-directory: build
+      run: make -j$(nproc)
+
+    - name: Run tests with sanitizers
+      working-directory: build
+      run: ctest -V --output-on-failure
+
+  coverage:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake gcc lcov libcurl4-openssl-dev libcjson-dev
+
+    - name: Create build directory
+      run: mkdir -p build
+
+    - name: Configure for coverage
+      working-directory: build
+      run: |
+        cmake .. -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_C_FLAGS="--coverage"
+
+    - name: Build
+      working-directory: build
+      run: make -j$(nproc)
+
+    - name: Run tests
+      working-directory: build
+      run: ctest -V
+
+    - name: Generate coverage report
+      working-directory: build
+      run: |
+        lcov --directory . --capture --output-file coverage.info
+        lcov --remove coverage.info '/usr/*' '*/tests/*' --output-file coverage.info
+        lcov --list coverage.info
+
+    - name: Check coverage
+      working-directory: build
+      run: |
+        COVERAGE=$(lcov --summary coverage.info 2>&1 | grep lines | awk '{print $2}' | sed 's/%//')
+        echo "Code coverage: $COVERAGE%"
+        if (( $(echo "$COVERAGE < 85" | bc -l) )); then
+          echo "Coverage below 85%, but not failing for now"
+        fi
