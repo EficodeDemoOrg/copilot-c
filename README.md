@@ -23,10 +23,16 @@ sudo apt-get install build-essential cmake libcurl4-openssl-dev libcjson-dev
 ```
 
 **Windows (vcpkg)**
-```bash
-vcpkg install curl cjson
-cmake -DCMAKE_TOOLCHAIN_FILE=<vcpkg-root>/scripts/buildsystems/vcpkg.cmake ..
+```powershell
+# Install vcpkg and dependencies (one-time setup)
+git clone https://github.com/Microsoft/vcpkg.git C:\vcpkg
+cd C:\vcpkg
+.\bootstrap-vcpkg.bat
+.\vcpkg install curl:x64-windows cjson:x64-windows
+.\vcpkg integrate install
 ```
+
+**For detailed Windows build instructions, see [BUILD_WINDOWS.md](BUILD_WINDOWS.md)**
 
 ### Optional (development) requirements
 - **clang-format**: Code formatting
@@ -69,8 +75,13 @@ make build
 
 **Using CMake directly:**
 ```bash
+# macOS/Linux
 cmake -B build
 cmake --build build
+
+# Windows (with vcpkg)
+cmake -B build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build build --config Release
 ```
 
 ## Usage

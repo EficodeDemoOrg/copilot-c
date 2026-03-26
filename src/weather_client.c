@@ -1,11 +1,17 @@
 #include "weather_client.h"
 #include "config_util.h"
 #include <string.h>
-#include <strings.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <curl/curl.h>
 #include <cjson/cJSON.h>
+
+/* Platform-specific includes for case-insensitive string comparison */
+#ifdef _WIN32
+    #define strcasecmp _stricmp
+#else
+    #include <strings.h>
+#endif
 
 /**
  * @brief City coordinates for OpenMeteo API (lat, long)

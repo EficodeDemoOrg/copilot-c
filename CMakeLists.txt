@@ -5,22 +5,36 @@ project(weather_cli_c VERSION 1.0.0 LANGUAGES C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-# Compiler flags
-set(CMAKE_C_FLAGS_DEBUG "-g -O0 -Wall -Wextra -Wpedantic -Werror")
-set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
+# Platform-specific compiler flags
+if(MSVC)
+    # MSVC compiler flags
+    set(CMAKE_C_FLAGS_DEBUG "/Zi /Od /Wall /WX")
+    set(CMAKE_C_FLAGS_RELEASE "/O2 /DNDEBUG")
+    # Disable specific MSVC warnings that are too strict
+    add_compile_options(/wd4820 /wd4668 /wd5045 /wd4711 /wd4710)
+else()
+    # GCC/Clang compiler flags
+    set(CMAKE_C_FLAGS_DEBUG "-g -O0 -Wall -Wextra -Wpedantic -Werror")
+    set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
+endif()
 
 # Project options
 option(BUILD_TESTS "Build test suite" ON)
 option(ENABLE_COVERAGE "Enable coverage reporting" OFF)
 
 # Find required packages
-find_package(PkgConfig REQUIRED)
-
-# Find libcurl
-pkg_check_modules(CURL REQUIRED libcurl)
-
-# Find cJSON
-pkg_check_modules(CJSON REQUIRED libcjson)
+if(WIN32)
+    # Windows: Use find_package for vcpkg-managed dependencies
+    find_package(CURL REQUIRED)
+    find_package(cJSON REQUIRED)
+    set(CURL_LIBRARIES CURL::libcurl)
+    set(CJSON_LIBRARIES cjson)
+else()
+    # Unix: Use PkgConfig
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(CURL REQUIRED libcurl)
+    pkg_check_modules(CJSON REQUIRED libcjson)
+endif()
 
 # Create library for weather CLI core functionality
 add_library(weather_core STATIC
@@ -39,21 +53,30 @@ target_include_directories(weather_core
         src
 )
 
-target_link_libraries(weather_core
-    PUBLIC
-        ${CURL_LIBRARIES}
-        cjson
-        curl
-)
-
-target_include_directories(weather_core
-    PRIVATE
-        ${CURL_INCLUDE_DIRS}
-        ${CJSON_INCLUDE_DIRS}
-)
-
-# Add cjson library path for linking
-link_directories(${CJSON_LIBRARY_DIRS})
+# Platform-specific library linking
+if(WIN32)
+    target_link_libraries(weather_core
+        PUBLIC
+            CURL::libcurl
+            cjson
+    )
+else()
+    target_link_libraries(weather_core
+        PUBLIC
+            ${CURL_LIBRARIES}
+            cjson
+            curl
+    )
+    
+    target_include_directories(weather_core
+        PRIVATE
+            ${CURL_INCLUDE_DIRS}
+            ${CJSON_INCLUDE_DIRS}
+    )
+    
+    # Add cjson library path for linking
+    link_directories(${CJSON_LIBRARY_DIRS})
+endif()
 
 # Create main executable
 add_executable(weather_cli
