@@ -1,0 +1,80 @@
+# Build directories and artifacts
+build/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+*.cmake
+_deps/
+
+# Compiled objects and libraries
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+*.dll
+*.lib
+*.exe
+*.out
+
+# CMake generated files
+compile_commands.json
+.cmake/
+
+# IDE and Editor files - user specific (keep extensions.json and other tracked files)
+.vscode/settings.json
+.vscode/launch.json
+.vscode/tasks.json
+.vscode/c_cpp_properties.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-workspace
+
+# Language Server Protocol cache
+.clangd/
+.cache/
+
+# Coverage reports
+*.gcda
+*.gcno
+coverage/
+*.info
+
+# Temporary files
+*.tmp
+*.log
+*.bak
+
+# macOS specific
+.AppleDouble
+.LSOverride
+._*
+
+# Windows specific
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux specific
+.directory
+
+# Dependency lock files (if using package managers)
+.venv/
+__pycache__/
+*.pyc
+
+# CLion
+.idea/
+cmake-build-debug/
+cmake-build-release/
+
+# VS Code workspace settings (keep .vscode/extensions.json and README)
+# But exclude user-specific settings
+.vscode/settings.json.bak
+
+# Environment files (keep as template only)
+.env.local
+.env.*.local

@@ -11,21 +11,17 @@ add_executable(weather_cli_tests
     test_main.c
 )
 
-# Link libraries
+# Link libraries — weather_core transitively provides CURL and cJSON
 target_link_libraries(weather_cli_tests
     PRIVATE
-        weather_core
-        unity
-        ${CURL_LIBRARIES}
-        ${CJSON_LIBRARIES}
+    weather_core
+    unity
 )
 
 target_include_directories(weather_cli_tests
     PRIVATE
-        ${unity_include_dir}
-        ${CMAKE_CURRENT_SOURCE_DIR}/../include
-        ${CURL_INCLUDE_DIRS}
-        ${CJSON_INCLUDE_DIRS}
+    ${unity_include_dir}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include
 )
 
 # Register test

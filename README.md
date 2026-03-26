@@ -1,97 +1,127 @@
 # C Weather CLI
 
+> **Getting started on Windows?** See [WINDOWS_GETTING_STARTED.md](WINDOWS_GETTING_STARTED.md) — tool installation, build, tests, and VS Code setup in one place.
+>
+> **Building on macOS/Linux?** See [CROSS_PLATFORM_BUILD.md](CROSS_PLATFORM_BUILD.md) for platform-specific setup and troubleshooting.
+>
+> **IDE Support:** This project is configured for [Visual Studio Code](VSCODE_SETUP.md) and works on Windows, macOS, and Linux. See [VSCODE_SETUP.md](VSCODE_SETUP.md) for advanced features.
+
 ## Requirements
 
-This project requires only system-level tools — no package manager or virtual environment needed.
+Minimal system-level tools only — **no package managers or virtual environments needed**. All C library dependencies (cJSON, Unity testing framework) are automatically fetched at build time via CMake `FetchContent`.
 
 ### Minimum requirements
-- **CMake** 3.15 or later
-- **GCC** or **Clang** (C11 support)
+- **CMake** 3.20 or later
+- **C Compiler** with C11 support:
+  - **Windows:** GCC 11+ (via MinGW) — install with `choco install mingw`
+  - **macOS:** GCC 11+ or Clang 14+ (via Homebrew) — ships with Xcode
+  - **Linux:** GCC 11+ or Clang 14+
 - **libcurl** development library
-- **cJSON** development library
 
 ### Install by platform
 
+**Windows (Chocolatey)**
+```cmd
+REM First-time setup (as Administrator):
+scripts\setup-windows.bat
+REM Or manually:
+choco install cmake mingw curl
+```
+
 **macOS (Homebrew)**
 ```bash
-brew install cmake curl cjson
+brew install cmake curl
 ```
 
 **Ubuntu/Debian**
 ```bash
-sudo apt-get install build-essential cmake libcurl4-openssl-dev libcjson-dev
-```
-
-**Windows (vcpkg)**
-```bash
-vcpkg install curl cjson
-cmake -DCMAKE_TOOLCHAIN_FILE=<vcpkg-root>/scripts/buildsystems/vcpkg.cmake ..
+sudo apt-get install build-essential cmake libcurl4-openssl-dev
 ```
 
 ### Optional (development) requirements
 - **clang-format**: Code formatting
-- **cppcheck**: Static analysis
+- **clang-tidy**: Static analysis
 - **valgrind**: Memory leak detection (Linux only)
 
 **macOS**
 ```bash
-brew install clang-format cppcheck
+brew install clang-format
 ```
 
 **Ubuntu/Debian**
 ```bash
-sudo apt-get install clang-format cppcheck valgrind
+sudo apt-get install clang-format clang-tidy valgrind
 ```
 
 ## What is this?
 
-A C command-line application that fetches and displays current weather for any city using the OpenMeteo API. Run it from the terminal to get the city name, temperature (Celsius or Fahrenheit), humidity, wind speed, and weather description.
+A C command-line application that fetches and displays current weather for any city using the OpenMeteo API. Run it from the terminal to get temperature (Celsius or Fahrenheit), humidity, wind speed, and weather description.
 
-## Installation
+---
 
-### 1. Clone the repository
+## Quick Start
 
-```bash
-git clone <repository-url>
-cd copilot-c
+### Windows
+
+```cmd
+REM Install tools (one-time, as Administrator):
+scripts\setup-windows.bat
+
+REM Build:
+mingw32-make build
+
+REM Run:
+build\weather_cli.exe London
 ```
 
-### 2. No API key required
+### macOS/Linux
 
-This project uses the **OpenMeteo API** (https://open-meteo.com) which is completely free with no registration or API key required.
-
-### 3. Build the project
-
-**Using Makefile (simplest):**
 ```bash
+# Install tools
+brew install cmake curl           # macOS
+sudo apt-get install cmake libcurl4-openssl-dev   # Ubuntu/Debian
+
+# Build
 make build
+
+# Run
+./build/weather_cli London
 ```
 
-**Using CMake directly:**
-```bash
-cmake -B build
-cmake --build build
-```
+---
+
+## Build
+
+The project uses a cross-platform **Makefile** as the primary build entrypoint.
+
+| Command | Windows | macOS/Linux | What it does |
+|---------|---------|------------|-------------|
+| Build (debug) | `mingw32-make build` | `make build` | Compile with debug symbols |
+| Release | `mingw32-make release` | `make release` | Optimised release build |
+| Tests | `mingw32-make test` | `make test` | Build and run unit tests |
+| Run | `mingw32-make run CITY=Paris` | `make run CITY=Paris` | Build and run for a city |
+| Clean | `mingw32-make clean` | `make clean` | Delete build directory |
+| Help | `mingw32-make help` | `make help` | Show all targets |
+
+---
 
 ## Usage
 
 Run from the project root after building:
 
 ```bash
+# macOS/Linux
 ./build/weather_cli London
-./build/weather_cli "New York"
-./build/weather_cli --fahrenheit Tokyo
-./build/weather_cli --debug Paris
+./build/weather_cli "New York" --fahrenheit
+./build/weather_cli --json Tokyo
+
+# Windows
+.\build\weather_cli.exe London
+.\build\weather_cli.exe "New York" --fahrenheit
+.\build\weather_cli.exe --json Tokyo
 ```
 
-Or use the Makefile shortcut:
-
-```bash
-make run CITY=London
-make run CITY="New York"
-```
-
-## Command-line help
+### Command-line help
 
 ```bash
 ./build/weather_cli --help
@@ -118,6 +148,78 @@ Options:
 London, Paris, New York, Tokyo, Berlin, Amsterdam, Stockholm, Helsinki, Madrid, Rome
 
 To add more cities, edit the `CITY_DATABASE` array in `src/weather_client.c`.
+
+**No API key required.** The project uses [OpenMeteo](https://open-meteo.com), which is free and requires no registration.
+
+---
+
+## Tests
+
+This project uses the **Unity** testing framework, automatically downloaded via CMake's `FetchContent`.
+
+**Quick testing commands:**
+```bash
+# Windows
+mingw32-make test
+
+# macOS/Linux
+make test
+```
+
+Or run the test binary directly:
+```bash
+# Windows
+.\build\weather_cli_tests.exe
+
+# macOS/Linux
+./build/tests/weather_cli_tests
+```
+
+Expected output:
+```
+Running tests...
+100% tests passed, 0 tests failed out of 1
+All tests passed
+```
+
+The testing approach includes:
+- **Unit testing** with mocked dependencies for isolation
+- **Error path testing** for all WcResult error codes
+- **Input validation** testing for NULL, empty, and oversized inputs
+- **Memory safety** testing (no leaks, proper cleanup)
+
+---
+
+## Development
+
+### Code style
+
+- This project uses **clang-format** for formatting
+- Maximum line length is **100 characters** (configured in `.clang-format`)
+- Target: **C11** standard
+
+To auto-format code:
+```bash
+clang-format -i src/*.c include/*.h tests/*.c
+```
+
+### Build variants
+
+```bash
+# Debug build (with debug symbols)
+make build
+
+# Release build (optimized)
+make release
+
+# Clean rebuild
+make clean && make build
+
+# Verbose build (see all compiler commands)
+cmake --build build --verbose
+```
+
+---
 
 ## Project Structure
 
@@ -162,68 +264,7 @@ copilot-c/
 ├── .clang-format                  # Code style configuration
 ├── CMakeLists.txt                 # Build system
 ├── Makefile                       # Convenience targets
-└── GETTING_STARTED.md             # Detailed learning guide
+└── VSCODE_SETUP.md             # VS Code setup guide
 ```
 
-## Development commands
 
-- **Build:**
-  ```bash
-  cmake --build build
-  ```
-- **Run all tests:**
-  ```bash
-  ctest --test-dir build -V
-  ```
-- **Run tests with failure output:**
-  ```bash
-  ctest --test-dir build -V --output-on-failure
-  ```
-- **Format code with clang-format:**
-  ```bash
-  clang-format -i src/*.c include/*.h tests/test_*.c
-  ```
-- **Static analysis with cppcheck:**
-  ```bash
-  cppcheck --enable=all --suppress=missingIncludeSystem -I include/ src/
-  ```
-- **Build with strict warnings:**
-  ```bash
-  cmake -B build -DCMAKE_C_FLAGS="-Wall -Wextra"
-  cmake --build build
-  ```
-
-## Testing
-
-This project uses the **Unity** testing framework, automatically downloaded via CMake's `FetchContent`.
-
-**Quick testing commands:**
-- Run all tests: `ctest --test-dir build -V`
-- Run specific test: `ctest --test-dir build -V -R test_weather_data`
-- Run binary directly: `./build/tests/weather_cli_tests`
-
-The testing approach includes:
-- **Unit testing** with mocked dependencies for isolation
-- **Error path testing** for all WcResult error codes
-- **Input validation** testing for NULL, empty, and oversized inputs
-- **Memory safety** testing (no leaks, proper cleanup)
-
-## Code style
-
-- This project uses **clang-format** for formatting and **cppcheck** for static analysis.
-- The maximum line length is **100 characters** (configured in `.clang-format`).
-- Target: **C11** standard with POSIX compatibility.
-
-To check code style:
-```bash
-cppcheck --enable=all --suppress=missingIncludeSystem -I include/ src/
-```
-
-To auto-format code:
-```bash
-clang-format -i src/*.c include/*.h tests/test_*.c
-```
-
----
-
-For a detailed learning guide including GitHub Copilot exercises, see [GETTING_STARTED.md](GETTING_STARTED.md).
